@@ -1,3 +1,26 @@
-from django.test import TestCase
+from unittest.mock import patch
 
-# Create your tests here.
+from django.test import TestCase
+from django.urls import reverse
+
+
+class AskEndpointTests(TestCase):
+    def post(self, body):
+        return self.client.post(reverse("ask"), body, content_type="application/json")
+
+    def test_rejects_empty_question(self):
+        self.assertEqual(self.post({"question": "  "}).status_code, 400)
+
+    def test_rejects_bad_json(self):
+        self.assertEqual(self.post("not json").status_code, 400)
+
+    def test_rejects_get(self):
+        self.assertEqual(self.client.get(reverse("ask")).status_code, 405)
+
+    @patch("chat.views.RAGService")
+    def test_returns_service_answer(self, service):
+        service.return_value.answer.return_value = {"answer": "ok", "refused": False, "sources": []}
+        response = self.post({"question": "How much water?"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["answer"], "ok")
+        service.return_value.answer.assert_called_once_with("How much water?")

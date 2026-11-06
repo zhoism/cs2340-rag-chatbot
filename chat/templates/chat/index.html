@@ -6,6 +6,40 @@
 </head>
 <body>
   <h1>Disaster Info Chatbot</h1>
-  <p>Coming soon.</p>
+  <form id="ask-form">
+    {% csrf_token %}
+    <input id="question" name="question" maxlength="500" size="60" placeholder="Ask a disaster-preparedness question" required>
+    <button type="submit">Ask</button>
+  </form>
+  <p id="answer"></p>
+  <ul id="sources"></ul>
+
+  <script>
+    document.getElementById("ask-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const answer = document.getElementById("answer");
+      const sources = document.getElementById("sources");
+      answer.textContent = "Thinking...";
+      sources.replaceChildren();
+      const response = await fetch("{% url 'ask' %}", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value,
+        },
+        body: JSON.stringify({question: document.getElementById("question").value}),
+      });
+      const data = await response.json();
+      answer.textContent = data.error || data.answer;
+      for (const s of data.sources || []) {
+        const li = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = s.url;
+        link.textContent = s.heading ? `${s.title} > ${s.heading}` : s.title;
+        li.append(link);
+        sources.append(li);
+      }
+    });
+  </script>
 </body>
 </html>
