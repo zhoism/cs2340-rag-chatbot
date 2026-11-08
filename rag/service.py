@@ -5,28 +5,13 @@ from django.conf import settings
 
 from .embedder import Embedder
 from .llm import GeminiLLM
+from .prompts import NO_INFO, build_prompt
 from .retriever import Retriever
 
 logger = logging.getLogger(__name__)
 
-NO_INFO = "I don't have verified information on that. Try rephrasing, or check Ready.gov or FEMA.gov directly."
 UNAVAILABLE = "The assistant is temporarily unavailable. Please try again in a moment."
 CITATION = re.compile(r"\[(\d+)\]")
-
-
-def build_prompt(question: str, chunks: list) -> str:
-    """Default grounding prompt. #8 (dynamic prompts by intent) replaces this hook.
-
-    Replacement prompts should keep asking for [n] citations; without them every retrieved chunk is cited.
-    """
-    context = "\n\n".join(f"[{i}] {chunk.text}" for i, chunk in enumerate(chunks, start=1))
-    return (
-        "You are a disaster-preparedness assistant. Answer the question using ONLY the numbered "
-        "context below, which comes from verified sources. Be calm, clear and brief. "
-        "After each fact, cite the context it came from, like [1] or [2][3].\n"
-        f"If the context does not answer the question, reply exactly: {NO_INFO}\n\n"
-        f"Context:\n{context}\n\nQuestion: {question}\nAnswer:"
-    )
 
 
 class RAGService:
