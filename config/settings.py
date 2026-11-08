@@ -138,3 +138,11 @@ GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.5-flash')
 GEMINI_FALLBACK_MODEL = os.environ.get('GEMINI_FALLBACK_MODEL', 'gemini-flash-lite-latest')
 RAG_TOP_K = 5
 RAG_MIN_SCORE = float(os.environ.get('RAG_MIN_SCORE', '0.55'))  # refusal threshold: dev seed on-topic >=0.62, off-topic <=0.47
+
+# RAG_DEBUG=1 logs each question's retrieved chunk ids/scores and why it was answered or refused.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'loggers': {'rag': {'handlers': ['console'], 'level': 'DEBUG' if os.environ.get('RAG_DEBUG') else 'WARNING'}},
+}

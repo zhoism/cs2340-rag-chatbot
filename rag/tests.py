@@ -74,3 +74,27 @@ class ServiceTests(RAGTestCase):
         result = self.service([1.0, 0.0], FakeLLM(error=RuntimeError("503"))).answer("How much water?")
         self.assertEqual(result["answer"], UNAVAILABLE)
         self.assertTrue(result["refused"])
+
+
+class CitationTests(RAGTestCase):
+    def test_sources_are_only_the_chunks_the_answer_cites(self):
+        result = self.service([1.0, 0.0], FakeLLM(reply="Pack pet food [2].")).answer("Pets?")
+        self.assertEqual([s["heading"] for s in result["sources"]], ["Pets"])
+        self.assertEqual(result["answer"], "Pack pet food.")
+
+    def test_citations_to_chunks_never_sent_fall_back_to_all_sent(self):
+        result = self.service([1.0, 0.0], FakeLLM(reply="Water [9].")).answer("Water?")
+        self.assertEqual([s["heading"] for s in result["sources"]], ["Water", "Pets"])
+
+    def test_one_source_per_page_section(self):
+        Chunk.objects.create(document=self.water.document, order=2, heading="Water",
+                             text="Build A Kit > Water: replace stored water every six months", embedding=[0.99, 0.14])
+        result = self.service([1.0, 0.0]).answer("Water?")
+        self.assertEqual([s["heading"] for s in result["sources"]], ["Water", "Pets"])
+
+
+class TraceTests(RAGTestCase):
+    def test_refusal_logs_reason_and_best_score(self):
+        with self.assertLogs("rag.service", "DEBUG") as logs:
+            self.service([0.0, -1.0], min_score=0.5).answer("Super Bowl?")
+        self.assertIn("no chunk scored >= 0.5 (best 0.0)", logs.output[0])
