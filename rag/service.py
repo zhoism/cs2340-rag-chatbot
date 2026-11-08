@@ -5,13 +5,14 @@ from django.conf import settings
 from .embedder import Embedder
 from .llm import GeminiLLM
 from .retriever import Retriever
+from .prompts import build_prompt
 
 logger = logging.getLogger(__name__)
 
 NO_INFO = "I don't have verified information on that. Try rephrasing, or check Ready.gov or FEMA.gov directly."
 UNAVAILABLE = "The assistant is temporarily unavailable. Please try again in a moment."
 
-
+'''
 def build_prompt(question: str, chunks: list) -> str:
     """Default grounding prompt. #8 (dynamic prompts by intent) replaces this hook."""
     context = "\n\n".join(f"[{i}] {chunk.text}" for i, chunk in enumerate(chunks, start=1))
@@ -21,7 +22,7 @@ def build_prompt(question: str, chunks: list) -> str:
         f"If the context does not answer the question, reply exactly: {NO_INFO}\n\n"
         f"Context:\n{context}\n\nQuestion: {question}\nAnswer:"
     )
-
+'''
 
 class RAGService:
     """The "ask a question" use case: retrieve, refuse if nothing relevant, else generate a grounded answer."""

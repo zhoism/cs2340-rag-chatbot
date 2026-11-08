@@ -19,7 +19,7 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / '.env')
 
-
+'''
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
@@ -30,7 +30,19 @@ SECRET_KEY = 'django-insecure-x)p7zmj01^)=irukp3fkv*_6pce3-fdc*u3*bl*@z_ng-4w1$l
 DEBUG = True
 
 ALLOWED_HOSTS = []
+'''
 
+# In production, set these in .env on the server; the fallbacks are for local dev only.
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-dev-key-change-me')
+DEBUG = os.environ.get('DJANGO_DEBUG', 'true').lower() == 'true'
+
+
+def _csv_env(name):
+    return [item.strip() for item in os.environ.get(name, '').split(',') if item.strip()]
+
+
+ALLOWED_HOSTS = _csv_env('DJANGO_ALLOWED_HOSTS')
+CSRF_TRUSTED_ORIGINS = _csv_env('DJANGO_CSRF_TRUSTED_ORIGINS')
 
 # Application definition
 
@@ -121,7 +133,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
-
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
