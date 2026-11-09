@@ -1,18 +1,8 @@
 from django.db import transaction
 
 from .embedder import Embedder
-from .models import Document, Chunk
-
-
-MAX_WORDS = 350
-
-
-def split_text(text):
-    """Temporarily split document text into passages of up to 350 words."""
-    words = text.split()
-
-    for start in range(0, len(words), MAX_WORDS):
-        yield " ".join(words[start:start + MAX_WORDS])
+from .models import Chunk, Document
+from .reload_chunker import chunk_document
 
 
 def reload_knowledge_base():
@@ -26,7 +16,8 @@ def reload_knowledge_base():
     new_chunks = []
 
     for document in documents:
-        passages = list(split_text(document.text))
+        pieces = list(chunk_document(document.title, document.text))
+        passages = [text for _, text in pieces]
 
         if not passages:
             raise ValueError(f"Document has no text: {document.title}")
@@ -36,12 +27,12 @@ def reload_knowledge_base():
         if len(vectors) != len(passages):
             raise ValueError(f"Embedding count mismatch: {document.title}")
 
-        for order, (passage, vector) in enumerate(zip(passages, vectors)):
+        for order, ((heading, passage), vector) in enumerate(zip(pieces, vectors)):
             new_chunks.append(
                 Chunk(
                     document=document,
                     order=order,
-                    heading="",
+                    heading=heading,
                     text=passage,
                     embedding=vector,
                 )

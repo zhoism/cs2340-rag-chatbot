@@ -1,17 +1,16 @@
 import logging
 
+from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.db.models import Count
-from django.shortcuts import render
-from django.contrib import messages
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from .knowledge_base import reload_knowledge_base
-
-from .models import Document, Chunk
+from .models import Chunk, Document
 
 logger = logging.getLogger(__name__)
+
 
 @staff_member_required
 def knowledge_base(request):

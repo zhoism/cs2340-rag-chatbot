@@ -1,4 +1,4 @@
-"""Approved sources for the disaster preparedness RAG dataset."""
+"""Development dataset: NWS pages supported by seed_dev's weather.gov parser."""
 
 DATASET_SOURCES = [
     {

@@ -2,11 +2,13 @@
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.db import DatabaseError
+from django.test import Client, SimpleTestCase, TestCase
 from django.urls import reverse
 
 from .knowledge_base import reload_knowledge_base
 from .models import Document, Chunk
+from .reload_chunker import MAX_WORDS, chunk_document
 
 
 class KnowledgeBaseTests(TestCase):
@@ -158,3 +160,101 @@ class KnowledgeBaseTests(TestCase):
 
         mock_reload.assert_not_called()
         self.assertEqual(Chunk.objects.count(), 1)
+
+    def test_reload_preserves_sections_and_development_headings(self):
+        self.document.text = (
+            "NWS Floods > Preparation: Pack water.\nPack food.\n\n"
+            "NWS Floods > During: Move uphill."
+        )
+        self.document.save()
+        with patch("rag.knowledge_base.Embedder") as embedder:
+            embedder.return_value.embed_documents.side_effect = (
+                lambda texts: [[0.3, 0.4] for _ in texts]
+            )
+            reload_knowledge_base()
+            first = list(Chunk.objects.values_list("heading", "text"))
+            reload_knowledge_base()
+
+        self.assertEqual(first, [
+            ("Preparation", "NWS Floods > Preparation: Pack water. Pack food."),
+            ("During", "NWS Floods > During: Move uphill."),
+        ])
+        self.assertEqual(list(Chunk.objects.values_list("heading", "text")), first)
+        embedder.return_value.embed_documents.assert_called_with(
+            [text for _, text in first]
+        )
+
+    def test_reload_without_headings_preserves_paragraphs(self):
+        self.document.text = "Pack water.\n\nMove uphill."
+        self.document.save()
+        with patch("rag.knowledge_base.Embedder") as embedder:
+            embedder.return_value.embed_documents.return_value = [[1, 0], [0, 1]]
+            reload_knowledge_base()
+        self.assertEqual(list(Chunk.objects.values_list("heading", "text")), [
+            ("", "Flood Safety: Pack water."),
+            ("", "Flood Safety: Move uphill."),
+        ])
+
+    def test_database_replacement_failure_rolls_back_deletion(self):
+        original = list(Chunk.objects.values())
+
+        def fail_insert(*args, **kwargs):
+            self.assertFalse(Chunk.objects.exists())
+            raise DatabaseError("Insertion failed")
+
+        with patch("rag.knowledge_base.Embedder") as embedder:
+            embedder.return_value.embed_documents.return_value = [[0.3, 0.4]]
+            with patch("rag.knowledge_base.Chunk.objects.bulk_create", side_effect=fail_insert):
+                with self.assertRaises(DatabaseError):
+                    reload_knowledge_base()
+        self.assertEqual(list(Chunk.objects.values()), original)
+
+    def test_mutations_require_staff_post_and_csrf(self):
+        routes = ("clear_knowledge_base", "delete_knowledge_base", "reload_knowledge_base")
+        for route in routes:
+            url = reverse("rag:" + route)
+            with self.subTest(route=route):
+                self.client.logout()
+                self.assertEqual(self.client.post(url).status_code, 302)
+                self.client.force_login(self.user)
+                self.assertEqual(self.client.post(url).status_code, 302)
+                self.client.force_login(self.admin)
+                self.assertEqual(self.client.get(url).status_code, 405)
+                csrf_client = Client(enforce_csrf_checks=True)
+                csrf_client.force_login(self.admin)
+                self.assertEqual(csrf_client.post(url).status_code, 403)
+        self.assertEqual(Chunk.objects.get().pk, self.chunk.pk)
+
+    def test_admin_save_does_not_embed_or_replace_chunks(self):
+        self.client.force_login(self.admin)
+        with patch("rag.knowledge_base.Embedder") as embedder:
+            response = self.client.post(
+                reverse("admin:rag_document_change", args=[self.document.pk]),
+                {"title": "Updated", "source": "NWS", "url": self.document.url,
+                 "text": "Updated text.", "content_hash": ""},
+            )
+        self.assertEqual(response.status_code, 302)
+        embedder.assert_not_called()
+        self.document.refresh_from_db()
+        self.assertEqual(self.document.text, "Updated text.")
+        self.assertEqual(Chunk.objects.get().text, "Old searchable chunk")
+
+
+class TemporaryChunkerTests(SimpleTestCase):
+    def test_sentence_boundaries_and_repeated_breadcrumbs(self):
+        sentence = " ".join(["water"] * 200) + "."
+        pieces = list(chunk_document("Flood", f"Flood > Safety: {sentence} {sentence}"))
+        self.assertEqual(len(pieces), 2)
+        for heading, text in pieces:
+            self.assertEqual(heading, "Safety")
+            self.assertEqual(text, "Flood > Safety: " + sentence)
+            self.assertLessEqual(len(text.split()), MAX_WORDS)
+
+    def test_long_sentence_fallback_keeps_all_words(self):
+        pieces = list(chunk_document("Flood", "water " * 800))
+        self.assertEqual(sum(text.split().count("water") for _, text in pieces), 800)
+        self.assertTrue(all(len(text.split()) <= MAX_WORDS for _, text in pieces))
+
+    def test_title_only_breadcrumb_is_not_duplicated(self):
+        self.assertEqual(list(chunk_document("Flood", "Flood: Pack water.")),
+                         [("", "Flood: Pack water.")])
