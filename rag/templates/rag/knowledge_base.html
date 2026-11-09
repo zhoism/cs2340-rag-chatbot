@@ -1,0 +1,149 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Knowledge Base Management</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 12px;
+            border: 1px solid #ddd;
+            text-align: left;
+        }
+
+        th {
+            background-color: #f4f4f4;
+        }
+    </style>
+</head>
+<body>
+    <h1>Knowledge Base Management</h1>
+
+    
+    {% if messages %}
+        {% for message in messages %}
+            <p>{{ message }}</p>
+        {% endfor %}
+    {% endif %}
+
+
+    <p>Total documents: {{ document_count }}</p>
+    <p>Total chunks: {{ chunk_count }}</p>
+
+    <h2>Documents</h2>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th>Source</th>
+                <th>URL</th>
+                <th>Chunks</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for document in documents %}
+            <tr>
+                <td>{{ document.title }}</td>
+                <td>{{ document.source }}</td>
+                <td>
+                    {% if document.url %}
+                        <a href="{{ document.url }}">View Source</a>
+                    {% else %}
+                        Uploaded File
+                    {% endif %}
+                </td>
+                <td>{{ document.chunk_count }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="4">No documents in the knowledge base.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    
+    <h2>Manage Knowledge Base</h2>
+
+    <p>
+        Clearing chunks removes all searchable passages and embeddings,
+        but keeps the original documents so they can be rebuilt later.
+    </p>
+
+    <form method="post"
+        action="{% url 'rag:clear_knowledge_base' %}"
+        onsubmit="return confirm('Are you sure you want to delete all searchable chunks? The chatbot will not be able to retrieve information until the knowledge base is reloaded.');">
+
+        {% csrf_token %}
+
+        <button type="submit">
+            Clear Searchable Chunks
+        </button>
+    </form>
+    
+    <hr>
+
+    <h3>Delete All Documents and Chunks</h3>
+
+    <p>
+        Warning: This permanently deletes all stored documents,
+        their original text, and all searchable chunks.
+        Restoring them requires re-ingesting the sources.
+    </p>
+
+    <form method="post"
+        action="{% url 'rag:delete_knowledge_base' %}"
+        onsubmit="return confirm('Permanently delete ALL documents and chunks?');">
+
+        {% csrf_token %}
+
+        <label for="confirmation">
+            Type DELETE ALL to confirm:
+        </label>
+
+        <input
+            type="text"
+            id="confirmation"
+            name="confirmation"
+            required
+            autocomplete="off"
+        >
+
+        <button type="submit">
+            Delete All Documents and Chunks
+        </button>
+    </form>
+
+    <h3>Reload Knowledge Base</h3>
+
+    <p>
+        Regenerate searchable chunks and embeddings from saved documents.
+        Existing chunks will be preserved if the reload fails.
+    </p>
+
+    <form method="post"
+        action="{% url 'rag:reload_knowledge_base' %}">
+
+        {% csrf_token %}
+
+        <button type="submit">
+            Reload Knowledge Base
+        </button>
+    </form>
+
+</body>
+</html>
