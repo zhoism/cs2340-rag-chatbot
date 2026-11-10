@@ -77,6 +77,35 @@
         </tbody>
     </table>
     
+    <h2>Add Documents</h2>
+
+    <h3>Upload a File</h3>
+
+    <p>
+        Accepts .html, .htm, .txt and .md. Ready.gov and fema.gov block the server,
+        so save those pages in your browser ("Webpage, HTML Only") and upload them here.
+    </p>
+
+    <form method="post" action="{% url 'rag:ingest_file' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="file" name="file" accept=".html,.htm,.txt,.md,.markdown" required>
+        <label for="upload-url">Original web address (shown in citations):</label>
+        <input type="url" id="upload-url" name="url" placeholder="https://www.ready.gov/kit">
+        <label for="upload-source">Source:</label>
+        <input type="text" id="upload-source" name="source" placeholder="Ready.gov">
+        <button type="submit">Upload</button>
+    </form>
+
+    <h3>Ingest from a Web Address</h3>
+
+    <form method="post" action="{% url 'rag:ingest_url' %}">
+        {% csrf_token %}
+        <input type="url" name="url" placeholder="https://www.weather.gov/safety/flood" size="50" required>
+        <button type="submit">Fetch and Ingest</button>
+    </form>
+
+    <hr>
+
     <h2>Manage Knowledge Base</h2>
 
     <p>
