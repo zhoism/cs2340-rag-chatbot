@@ -21,10 +21,14 @@ _REMOVE_ROLES = {"navigation", "banner", "contentinfo", "search", "complementary
 # class/id words that mark page furniture, e.g. "main-menu", "breadcrumbs", "cookie-banner",
 # "translations-available" (the language picker on Ready.gov)
 _JUNK_NAME = re.compile(
-    r"(?:^|[-_\s])(?:nav|navbar|menu|breadcrumbs?|cookie|footer|sidebar|skip|social|share|translations?|languages?)(?:$|[-_\s])",
+    r"(?:^|[-_\s])(?:nav|navbar|topnav|menu|breadcrumbs?|cookie|footer|sidebar|skip|social|share|translations?|languages?)(?:$|[-_\s])",
     re.I,
 )
 _JUNK_TAGS_FOR_NAME_CHECK = {"div", "section", "ul", "ol", "span", "p"}
+# weather.gov puts a right-hand widget column (logo + "Flooding Resources" box) in div.one-third-last.
+# A column with only a few words is a widget, not content, so it is dropped; a big one is kept.
+_WIDGET_COLUMN_CLASS = "one-third-last"
+MAX_WIDGET_WORDS = 20
 
 _HEADINGS = ["h1", "h2", "h3", "h4", "h5", "h6"]
 _BLOCK_TAGS = _HEADINGS + [
@@ -64,6 +68,9 @@ def _strip_boilerplate(soup):
             continue
         if (el.get("role") in _REMOVE_ROLES or el.has_attr("hidden")
                 or el.get("aria-hidden") == "true"):
+            el.extract()
+        elif (el.name == "div" and _WIDGET_COLUMN_CLASS in (el.get("class") or [])
+              and len(el.get_text().split()) <= MAX_WIDGET_WORDS):
             el.extract()
         elif el.name in _JUNK_TAGS_FOR_NAME_CHECK:
             name = " ".join(el.get("class") or []) + " " + (el.get("id") or "")

@@ -64,6 +64,17 @@ class BoilerplateRemovalTests(unittest.TestCase):
                 "<li><a href=\"/kit\">English</a></li></ul></div><p>Real content.</p></main>")
         self.assertEqual(self.clean(body), "Real content.")
 
+    def test_topnav_menu_is_dropped(self):
+        body = ('<div class="topnav"><ul id="topnav"><li><a href="/">HOME</a></li><li>FORECAST Local Graphical</li></ul></div>'
+                "<main><p>Real content.</p></main>")
+        self.assertEqual(self.clean(body), "Real content.")
+
+    def test_small_widget_column_is_dropped_but_a_big_one_is_kept(self):
+        widget = '<div class="one-third-last"><a href="/wrn"><img src="x.png"></a><div><span>Flooding Resources</span></div></div>'
+        self.assertEqual(self.clean(f"<main>{widget}<p>Real content.</p></main>"), "Real content.")
+        big = '<div class="one-third-last"><p>' + "Important safety words. " * 10 + "</p></div>"
+        self.assertIn("Important safety words.", self.clean(f"<main>{big}</main>"))
+
     def test_menu_class_on_body_does_not_delete_the_page(self):
         text = self.clean("<main><p>Content survives.</p></main>", body_attrs='class="has-menu"')
         self.assertEqual(text, "Content survives.")
