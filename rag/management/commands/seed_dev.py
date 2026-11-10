@@ -13,14 +13,8 @@ from django.db import transaction
 
 from rag.embedder import Embedder
 from rag.models import Document
+from rag.dataset import get_dataset_sources
 
-PAGES = [
-    "https://www.weather.gov/safety/hurricane",
-    "https://www.weather.gov/safety/hurricane-plan",
-    "https://www.weather.gov/safety/flood",
-    "https://www.weather.gov/safety/flood-during",
-    "https://www.weather.gov/safety/flood-turn-around-dont-drown",
-]
 MAX_WORDS = 350
 
 
@@ -86,19 +80,39 @@ class Command(BaseCommand):
     help = "DEV ONLY: replace all documents with a few NWS safety pages."
 
     def handle(self, *args, **options):
+        sources = get_dataset_sources()
+
+        for source in sources:
+            if not source["url"].startswith("https://www.weather.gov/"):
+                raise ValueError(
+                    f"Unsupported source for development ingestion: {source['url']}"
+                )
+
         embedder = Embedder()
+
         with transaction.atomic():
             Document.objects.all().delete()
-            for url in PAGES:
+
+            for source in sources:
+                url = source["url"]
+
                 request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
                 page = NWSPage()
                 page.feed(urllib.request.urlopen(request, timeout=30).read().decode("utf-8", "replace"))
                 title = page.title.split("|")[0].strip() or url
                 pieces = [(h, f"{title} > {h}: " + "\n".join(b) if h else f"{title}: " + "\n".join(b))
                           for h, b in chunk_sections(title, page.sections)]
-                doc = Document.objects.create(title=title, source="NWS", url=url,
-                                              text="\n\n".join(text for _, text in pieces))
+                if not pieces:
+                    raise ValueError(f"No content extracted from {url}")
+                doc = Document.objects.create(
+                    title=source["title"],
+                    source=source["source"],
+                    url=url,
+                    text="\n\n".join(text for _, text in pieces),
+                )
                 vectors = embedder.embed_documents([text for _, text in pieces])
+                if len(vectors) != len(pieces):
+                    raise ValueError(f"Embedding count mismatch: {url}")
                 for order, ((heading, text), vector) in enumerate(zip(pieces, vectors)):
                     doc.chunks.create(order=order, heading=heading, text=text, embedding=vector)
                 self.stdout.write(f"{title}: {len(pieces)} chunks")
