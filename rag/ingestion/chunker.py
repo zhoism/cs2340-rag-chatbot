@@ -1,8 +1,7 @@
 """#7: split Document.text into retrievable chunks.
 
 Public entry point: chunk_document(title, text) -> yields (heading, passage).
-Same signature Kat's reload_knowledge_base() already calls on reload_chunker.py,
-so switching her code over is a one-line import change.
+Also used by the knowledge base Reload (rag/knowledge_base.py).
 
 Rules (from the locked chunking contract in CLAUDE.md):
   1. Split on headings first.

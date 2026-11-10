@@ -2,7 +2,7 @@ from django.db import transaction
 
 from .embedder import Embedder
 from .models import Chunk, Document
-from .reload_chunker import chunk_document
+from .ingestion.chunker import chunk_document
 
 
 def reload_knowledge_base():

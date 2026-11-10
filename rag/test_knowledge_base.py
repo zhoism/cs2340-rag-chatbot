@@ -3,12 +3,11 @@ from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.db import DatabaseError
-from django.test import Client, SimpleTestCase, TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from .knowledge_base import reload_knowledge_base
 from .models import Document, Chunk
-from .reload_chunker import MAX_WORDS, chunk_document
 
 
 class KnowledgeBaseTests(TestCase):
@@ -176,7 +175,7 @@ class KnowledgeBaseTests(TestCase):
             reload_knowledge_base()
 
         self.assertEqual(first, [
-            ("Preparation", "NWS Floods > Preparation: Pack water. Pack food."),
+            ("Preparation", "NWS Floods > Preparation: Pack water.\nPack food."),
             ("During", "NWS Floods > During: Move uphill."),
         ])
         self.assertEqual(list(Chunk.objects.values_list("heading", "text")), first)
@@ -188,11 +187,11 @@ class KnowledgeBaseTests(TestCase):
         self.document.text = "Pack water.\n\nMove uphill."
         self.document.save()
         with patch("rag.knowledge_base.Embedder") as embedder:
-            embedder.return_value.embed_documents.return_value = [[1, 0], [0, 1]]
+            embedder.return_value.embed_documents.side_effect = lambda texts: [[1, 0] for _ in texts]
             reload_knowledge_base()
+        # Short paragraphs share one chunk; the paragraph break is kept.
         self.assertEqual(list(Chunk.objects.values_list("heading", "text")), [
-            ("", "Flood Safety: Pack water."),
-            ("", "Flood Safety: Move uphill."),
+            ("", "Flood Safety: Pack water.\n\nMove uphill."),
         ])
 
     def test_database_replacement_failure_rolls_back_deletion(self):
@@ -238,23 +237,3 @@ class KnowledgeBaseTests(TestCase):
         self.document.refresh_from_db()
         self.assertEqual(self.document.text, "Updated text.")
         self.assertEqual(Chunk.objects.get().text, "Old searchable chunk")
-
-
-class TemporaryChunkerTests(SimpleTestCase):
-    def test_sentence_boundaries_and_repeated_breadcrumbs(self):
-        sentence = " ".join(["water"] * 200) + "."
-        pieces = list(chunk_document("Flood", f"Flood > Safety: {sentence} {sentence}"))
-        self.assertEqual(len(pieces), 2)
-        for heading, text in pieces:
-            self.assertEqual(heading, "Safety")
-            self.assertEqual(text, "Flood > Safety: " + sentence)
-            self.assertLessEqual(len(text.split()), MAX_WORDS)
-
-    def test_long_sentence_fallback_keeps_all_words(self):
-        pieces = list(chunk_document("Flood", "water " * 800))
-        self.assertEqual(sum(text.split().count("water") for _, text in pieces), 800)
-        self.assertTrue(all(len(text.split()) <= MAX_WORDS for _, text in pieces))
-
-    def test_title_only_breadcrumb_is_not_duplicated(self):
-        self.assertEqual(list(chunk_document("Flood", "Flood: Pack water.")),
-                         [("", "Flood: Pack water.")])
