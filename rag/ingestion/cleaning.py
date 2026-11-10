@@ -15,12 +15,13 @@ import re
 
 from bs4 import BeautifulSoup, NavigableString
 
-_REMOVE_TAGS = ["script", "style", "noscript", "nav", "footer", "aside", "iframe", "svg",
+_REMOVE_TAGS = ["head", "script", "style", "noscript", "nav", "footer", "aside", "iframe", "svg",
                 "form", "button", "select", "template", "canvas"]
 _REMOVE_ROLES = {"navigation", "banner", "contentinfo", "search", "complementary"}
-# class/id words that mark page furniture, e.g. "main-menu", "breadcrumbs", "cookie-banner"
+# class/id words that mark page furniture, e.g. "main-menu", "breadcrumbs", "cookie-banner",
+# "translations-available" (the language picker on Ready.gov)
 _JUNK_NAME = re.compile(
-    r"(?:^|[-_\s])(?:nav|navbar|menu|breadcrumbs?|cookie|footer|sidebar|skip|social|share)(?:$|[-_\s])",
+    r"(?:^|[-_\s])(?:nav|navbar|menu|breadcrumbs?|cookie|footer|sidebar|skip|social|share|translations?|languages?)(?:$|[-_\s])",
     re.I,
 )
 _JUNK_TAGS_FOR_NAME_CHECK = {"div", "section", "ul", "ol", "span", "p"}
@@ -33,7 +34,7 @@ _BLOCK_TAGS = _HEADINGS + [
 ]
 # Blocks that are only a leftover UI label once the page furniture is gone.
 _BOILERPLATE = {"skip to main content", "skip to content", "back to top", "print", "share",
-                "menu", "search", "close", "toggle navigation"}
+                "menu", "search", "close", "toggle navigation", "return to top"}
 MIN_WORDS_FOR_ROOT = 20
 
 
@@ -148,19 +149,18 @@ def clean_html(html):
     for br in soup.find_all("br"):
         br.replace_with("\n")
 
-    # Prefer the page's main content; fall back to <body> if that turns out nearly empty.
+    # Prefer the page's main content; if that has almost nothing, try the next candidate.
     candidates = [soup.find("main"), soup.find("article"), soup.find(attrs={"role": "main"}),
                   soup.body, soup]
-    best = ""
+    first_non_empty = ""
     for root in (c for c in candidates if c is not None):
         blocks = []
         _collect_blocks(root, blocks, title)
         text = clean_text("\n\n".join(blocks))
         if len(text.split()) >= MIN_WORDS_FOR_ROOT:
             return title, text
-        if len(text.split()) > len(best.split()):
-            best = text
-    return title, best
+        first_non_empty = first_non_empty or text
+    return title, first_non_empty
 
 
 # ------------------------------------------------------------------------ text
