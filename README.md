@@ -16,12 +16,21 @@ Open http://127.0.0.1:8000/.
 
 ## Development dataset and knowledge base
 
-Developers define and update the development dataset in `rag/dataset.py`.
-Keep its sources compatible with the NWS-specific weather.gov parser used by
-`seed_dev`. The command `python manage.py seed_dev` is development-only: it
-replaces all stored documents and their searchable chunks with the configured
-sources. Do not use it to preserve an existing knowledge base.
+Developers define and update the development dataset in `rag/dataset.py`
+(sources must allow scripted requests; Ready.gov and fema.gov do not).
+`python manage.py seed_dev` is development-only: it replaces all stored
+documents and their searchable chunks with those sources.
+
+To add sources without wiping anything, use the forms on
+`/manage/knowledge-base/` (staff only) or the command line:
+
+```bash
+python manage.py ingest url https://www.weather.gov/safety/flood
+python manage.py ingest file ready-kit.html --source "Ready.gov" --url https://www.ready.gov/kit
+```
+
+Ready.gov and fema.gov pages must be saved in a browser ("Webpage, HTML Only")
+and uploaded as files.
 
 Website Reload rebuilds chunks and embeddings from saved documents; it does
-not fetch fresh webpages or apply changes to the source list. Production
-ingestion and preprocessing integration belongs to user stories #6/#7.
+not fetch fresh webpages.

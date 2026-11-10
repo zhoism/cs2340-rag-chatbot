@@ -1,4 +1,4 @@
-"""Development dataset: NWS pages supported by seed_dev's weather.gov parser."""
+"""Development dataset loaded by `manage.py seed_dev`. Sources must allow scripted requests (not Ready.gov/fema.gov)."""
 
 DATASET_SOURCES = [
     {
