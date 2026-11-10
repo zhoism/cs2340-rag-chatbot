@@ -68,6 +68,8 @@ def save_document(*, title, source, url, text, embedder=None):
 
     digest = content_hash(text)
     existing = _find_existing(url, digest)
+    if existing and not url:
+        url = existing.url  # same text uploaded without a url: keep the citation link
     if (existing and existing.content_hash == digest and existing.title == title
             and existing.source == source and existing.url == url and existing.chunks.exists()):
         return IngestResult(existing, "unchanged", existing.chunks.count())

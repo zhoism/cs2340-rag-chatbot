@@ -118,6 +118,12 @@ class SaveDocumentTests(TestCase):
         self.assertEqual(again.status, "updated")
         self.assertEqual(Document.objects.get().url, "https://example.gov/a")
 
+    def test_reupload_without_a_url_keeps_the_existing_url(self):
+        save(self.embedder)
+        again = save(self.embedder, url="")
+        self.assertEqual(again.status, "unchanged")
+        self.assertEqual(Document.objects.get().url, "https://example.gov/a")
+
     def test_new_title_rebuilds_chunks_because_breadcrumbs_change(self):
         save(self.embedder)
         again = save(self.embedder, title="Renamed")
