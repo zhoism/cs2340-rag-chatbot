@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 from django.test import TestCase
 from django.urls import reverse
-
+from .views import EXAMPLE_QUESTIONS
 
 class AskEndpointTests(TestCase):
     def post(self, body):
@@ -24,3 +24,11 @@ class AskEndpointTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["answer"], "ok")
         service.return_value.answer.assert_called_once_with("How much water?")
+
+
+class ExampleQuestionsTests(TestCase):
+    def test_chat_page_shows_example_questions(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        for question in EXAMPLE_QUESTIONS:
+            self.assertContains(response, question)
