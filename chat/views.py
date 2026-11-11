@@ -8,9 +8,15 @@ from rag.service import RAGService
 
 MAX_QUESTION_LENGTH = 500
 
+EXAMPLE_QUESTIONS = [
+    "Is it safe to drive through a flooded road?",
+    "What should I do during a flood?",
+    "How should I prepare for a hurricane?",
+]
+
 
 def index(request):
-    return render(request, "chat/index.html")
+    return render(request, "chat/index.html", {"example_questions": EXAMPLE_QUESTIONS})
 
 
 @require_POST

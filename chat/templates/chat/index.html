@@ -11,6 +11,12 @@
     <input id="question" name="question" maxlength="500" size="60" placeholder="Ask a disaster-preparedness question" required>
     <button type="submit">Ask</button>
   </form>
+  <div id="examples">
+    <p>Try asking:</p>
+    {% for q in example_questions %}
+      <button type="button" class="example-question" data-question="{{ q }}">{{ q }}</button>
+    {% endfor %}
+  </div>
   <p id="answer" style="white-space: pre-wrap"></p>
   <ul id="sources"></ul>
 
@@ -29,17 +35,38 @@
         },
         body: JSON.stringify({question: document.getElementById("question").value}),
       });
-      const data = await response.json();
+      let data;
+      try {
+        data = await response.json();
+      } catch {
+        answer.textContent = "Something went wrong. Please try again.";
+        return;
+      }
       answer.textContent = data.error || data.answer;
+      if (data.sources && data.sources.length) {
+        const label = document.createElement("li");
+        label.textContent = "Sources";
+        label.style.listStyle = "none";
+        label.style.fontWeight = "bold";
+        sources.append(label);
+      }
       for (const s of data.sources || []) {
         const li = document.createElement("li");
         const link = document.createElement("a");
         link.href = s.url;
         link.textContent = s.heading ? `${s.title} > ${s.heading}` : s.title;
+        link.target - "_blank";
+        link.rel = "noopener";
         li.append(link);
         sources.append(li);
       }
     });
+    for (const button of document.querySelectorAll(".example-question")) {
+      button.addEventListener("click", () => {
+        document.getElementById("question").value = button.dataset.question;
+        document.getElementById("ask-form").requestSubmit();
+      });
+    }
   </script>
 </body>
 </html>
