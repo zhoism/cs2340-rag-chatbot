@@ -7,3 +7,4 @@ db.sqlite3
 PROGRESS.md
 CLAUDE.md
 staticfiles/
+.fastembed_cache/

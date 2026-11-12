@@ -1,5 +1,7 @@
 from functools import cache
 
+from django.conf import settings
+
 MODEL_NAME = "BAAI/bge-small-en-v1.5"
 # bge expects this prefix on questions only; chunks are embedded as-is.
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
@@ -9,7 +11,7 @@ QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 def _model():
     from fastembed import TextEmbedding
 
-    return TextEmbedding(MODEL_NAME)
+    return TextEmbedding(MODEL_NAME, cache_dir=str(settings.FASTEMBED_CACHE_DIR))
 
 
 class Embedder:

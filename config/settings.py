@@ -140,6 +140,8 @@ GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
 GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.5-flash')
 GEMINI_FALLBACK_MODEL = os.environ.get('GEMINI_FALLBACK_MODEL', 'gemini-flash-lite-latest')
 RAG_TOP_K = 5
+# Where the embedding model is downloaded; inside the project so it survives restarts (hosts often wipe /tmp).
+FASTEMBED_CACHE_DIR = Path(os.environ.get('FASTEMBED_CACHE_DIR', BASE_DIR / '.fastembed_cache'))
 RAG_MIN_SCORE = float(os.environ.get('RAG_MIN_SCORE', '0.55'))  # refusal threshold: dev seed on-topic >=0.62, off-topic <=0.47
 
 # RAG_DEBUG=1 logs each question's retrieved chunk ids/scores and why it was answered or refused.
