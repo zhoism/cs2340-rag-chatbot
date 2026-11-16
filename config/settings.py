@@ -137,8 +137,9 @@ MAILERS = {
 
 # RAG
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
-GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.5-flash')
-GEMINI_FALLBACK_MODEL = os.environ.get('GEMINI_FALLBACK_MODEL', 'gemini-flash-lite-latest')
+# Flash-lite first: on the free tier the bigger flash models often 503 or time out after 20 s.
+GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-flash-lite-latest')
+GEMINI_FALLBACK_MODEL = os.environ.get('GEMINI_FALLBACK_MODEL', 'gemini-3.5-flash')
 RAG_TOP_K = 5
 # Where the embedding model is downloaded; inside the project so it survives restarts (hosts often wipe /tmp).
 FASTEMBED_CACHE_DIR = Path(os.environ.get('FASTEMBED_CACHE_DIR', BASE_DIR / '.fastembed_cache'))
