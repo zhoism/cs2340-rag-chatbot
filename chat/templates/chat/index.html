@@ -55,7 +55,7 @@
         const link = document.createElement("a");
         link.href = s.url;
         link.textContent = s.heading ? `${s.title} > ${s.heading}` : s.title;
-        link.target - "_blank";
+        link.target = "_blank";
         link.rel = "noopener";
         li.append(link);
         sources.append(li);
