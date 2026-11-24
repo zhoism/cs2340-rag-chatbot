@@ -25,7 +25,7 @@ class EmergencyPrompt(PromptStrategy):
     name = "emergency"
     instructions = ("The person may be in danger right now. Give at most three short, immediate "
                     "actions from the context, most urgent first. No background.")
-    # No bare "emergency": it would wrongly match "emergency kit".
+    # No "emergency" bc: it could wrongly match "emergency kit".
     pattern = _rx(r"\b(trapped|stuck in|drowning|bleeding|injured|unconscious|on fire|can'?t breathe|"
                   r"someone is hurt|happening now|water is (rising|coming)|"
                   r"(is|are) (flooding|flooded))\b")
@@ -62,7 +62,7 @@ class FactualPrompt(PromptStrategy):
                     "times from the context. Do not add background.")
 
 
-# Order matters: first match wins, so the most safety-critical type is checked first.
+# Order is important here: first match is chosen; the most critical type is checked first.
 STRATEGIES = [EmergencyPrompt(), ChecklistPrompt(), ExplanationPrompt(), StepsPrompt(), FactualPrompt()]
 
 

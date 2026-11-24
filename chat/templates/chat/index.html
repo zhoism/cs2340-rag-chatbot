@@ -18,6 +18,7 @@
     {% endfor %}
   </div>
   <p id="answer" style="white-space: pre-wrap"></p>
+  <div id="resources"></div>
   <ul id="sources"></ul>
 
   <script>
@@ -25,8 +26,10 @@
       event.preventDefault();
       const answer = document.getElementById("answer");
       const sources = document.getElementById("sources");
+      const resources = document.getElementById("resources");   
       answer.textContent = "Thinking...";
       sources.replaceChildren();
+      resources.replaceChildren();
       const response = await fetch("{% url 'ask' %}", {
         method: "POST",
         headers: {
@@ -60,7 +63,16 @@
         li.append(link);
         sources.append(li);
       }
+      for (const r of data.resources || []) {                   
+        const link = document.createElement("a");               
+        link.href = r.url;                                      
+        link.textContent = r.label;                             
+        link.target = "_blank";
+        link.rel = "noopener";                                  
+        resources.append(link, document.createElement("br"));  
+      }  
     });
+    
     for (const button of document.querySelectorAll(".example-question")) {
       button.addEventListener("click", () => {
         document.getElementById("question").value = button.dataset.question;
