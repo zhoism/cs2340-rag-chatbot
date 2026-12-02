@@ -1,5 +1,6 @@
 import logging
 import re
+from .emergency import resources_for
 
 from django.conf import settings
 
@@ -25,7 +26,15 @@ class RAGService:
         self.top_k = top_k or settings.RAG_TOP_K
         self.min_score = settings.RAG_MIN_SCORE if min_score is None else min_score
 
+#new answer function for user story 14
     def answer(self, question: str) -> dict:
+        result = self._answer(question)
+        resources = resources_for(question)
+        if resources:
+            result["resources"] = resources
+        return result
+
+    def _answer(self, question: str) -> dict:
         ranked = self.retriever.top_k(question, self.top_k)
         trace = {"question": question, "retrieved": [(c.pk, round(s, 3)) for c, s in ranked]}
         hits = [(c, s) for c, s in ranked if s >= self.min_score]
