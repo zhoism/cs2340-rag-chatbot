@@ -43,6 +43,13 @@ class RetrieverTests(RAGTestCase):
         self.assertEqual([c for c, _ in hits], [self.water])
         self.assertAlmostEqual(hits[0][1], 1.0)
 
+    def test_same_passage_on_several_pages_is_returned_once(self):
+        other = Document.objects.create(title="Floods", source="Red Cross", url="https://example.org/floods", text="...")
+        Chunk.objects.create(document=other, order=0, heading="Water",
+                             text="Floods > Water: one gallon per person per day", embedding=[1.0, 0.0])
+        hits = Retriever(FakeEmbedder([1.0, 0.0])).top_k("water?", k=2)
+        self.assertEqual([c for c, _ in hits], [self.water, self.pets])
+
     def test_empty_index_returns_nothing(self):
         Chunk.objects.all().delete()
         self.assertEqual(Retriever(FakeEmbedder([1.0, 0.0])).top_k("water?", k=5), [])

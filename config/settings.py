@@ -140,10 +140,12 @@ GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
 # Flash-lite first: on the free tier the bigger flash models often 503 or time out after 20 s.
 GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-flash-lite-latest')
 GEMINI_FALLBACK_MODEL = os.environ.get('GEMINI_FALLBACK_MODEL', 'gemini-3.5-flash')
-RAG_TOP_K = 5
+RAG_TOP_K = 8  # on the 113-document knowledge base, 8 finds the answer page for 33/34 eval questions (5 finds 31)
 # Where the embedding model is downloaded; inside the project so it survives restarts (hosts often wipe /tmp).
 FASTEMBED_CACHE_DIR = Path(os.environ.get('FASTEMBED_CACHE_DIR', BASE_DIR / '.fastembed_cache'))
-RAG_MIN_SCORE = float(os.environ.get('RAG_MIN_SCORE', '0.55'))  # refusal threshold: dev seed on-topic >=0.62, off-topic <=0.47
+# Refusal threshold, set from `manage.py eval_rag` on the 113-document knowledge base:
+# on-topic questions score >= 0.67, off-topic <= 0.61. Re-check it when the knowledge base grows.
+RAG_MIN_SCORE = float(os.environ.get('RAG_MIN_SCORE', '0.62'))
 
 # RAG_DEBUG=1 logs each question's retrieved chunk ids/scores and why it was answered or refused.
 LOGGING = {
