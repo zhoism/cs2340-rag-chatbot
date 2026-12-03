@@ -143,9 +143,11 @@ GEMINI_FALLBACK_MODEL = os.environ.get('GEMINI_FALLBACK_MODEL', 'gemini-3.5-flas
 RAG_TOP_K = 8  # on the 113-document knowledge base, 8 finds the answer page for 33/34 eval questions (5 finds 31)
 # Where the embedding model is downloaded; inside the project so it survives restarts (hosts often wipe /tmp).
 FASTEMBED_CACHE_DIR = Path(os.environ.get('FASTEMBED_CACHE_DIR', BASE_DIR / '.fastembed_cache'))
-# Refusal threshold, set from `manage.py eval_rag` on the 113-document knowledge base:
-# on-topic questions score >= 0.67, off-topic <= 0.61. Re-check it when the knowledge base grows.
-RAG_MIN_SCORE = float(os.environ.get('RAG_MIN_SCORE', '0.62'))
+# Junk filter: below this best score we refuse without calling Gemini. Gemini makes the real relevance
+# call (the prompt tells it to refuse when the passages don't answer). At 0.62 urgent questions like
+# "water is rising in my basement right now" (best 0.619) were refused although the right passage ranked
+# 4th; at 0.50 Gemini answers it and still refuses all 8 off-topic eval questions. Re-check with eval_rag.
+RAG_MIN_SCORE = float(os.environ.get('RAG_MIN_SCORE', '0.50'))
 
 # RAG_DEBUG=1 logs each question's retrieved chunk ids/scores and why it was answered or refused.
 LOGGING = {
