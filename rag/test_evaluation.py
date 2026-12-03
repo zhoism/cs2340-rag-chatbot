@@ -76,8 +76,7 @@ class QuestionFileTests(SimpleTestCase):
 class CommandTests(RAGTestCase):
     def run_command(self, *args, llm=None):
         def fake_service(llm_arg=None, **kwargs):
-            return RAGService(retriever=Retriever(FakeEmbedder([1.0, 0.0])), llm=llm_arg or llm, top_k=5,
-                              min_score=0.5)
+            return RAGService(retriever=Retriever(FakeEmbedder([1.0, 0.0])), llm=llm_arg or llm, min_score=0.5)
         out = StringIO()
         with mock.patch("rag.management.commands.eval_rag.RAGService",
                         side_effect=lambda llm=None: fake_service(llm)):
@@ -100,9 +99,9 @@ class CommandTests(RAGTestCase):
         self.assertIn("PASS  1. Water?", output)
         self.assertIn("FAIL  2. Pets?", output)
         self.assertIn("answer missing ['litter box']", output)
-        self.assertIn("1/2 passed (50%, full)", output)
+        self.assertIn("1/2 passed (50%, full, effort standard", output)
 
     def test_retrieval_only_never_calls_the_llm(self):
         path = self.write_cases([{"question": "Water?", "sources": [KIT], "keywords": ["gallon"]}])
         output = self.run_command("--retrieval-only", "--file", path)
-        self.assertIn("1/1 passed (100%, retrieval only)", output)
+        self.assertIn("1/1 passed (100%, retrieval only, effort standard", output)

@@ -140,7 +140,8 @@ GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
 # Flash-lite first: on the free tier the bigger flash models often 503 or time out after 20 s.
 GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-flash-lite-latest')
 GEMINI_FALLBACK_MODEL = os.environ.get('GEMINI_FALLBACK_MODEL', 'gemini-3.5-flash')
-RAG_TOP_K = 8  # on the 113-document knowledge base, 8 finds the answer page for 33/34 eval questions (5 finds 31)
+# Effort level -> (chunks found by meaning, extra chunks found by keywords). /api/ask takes {"effort": ...}.
+RAG_EFFORT = {"quick": (3, 2), "standard": (5, 3), "thorough": (10, 5)}
 # Where the embedding model is downloaded; inside the project so it survives restarts (hosts often wipe /tmp).
 FASTEMBED_CACHE_DIR = Path(os.environ.get('FASTEMBED_CACHE_DIR', BASE_DIR / '.fastembed_cache'))
 # Junk filter: below this best score we refuse without calling Gemini. Gemini makes the real relevance

@@ -23,7 +23,16 @@ class AskEndpointTests(TestCase):
         response = self.post({"question": "How much water?"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["answer"], "ok")
-        service.return_value.answer.assert_called_once_with("How much water?")
+        service.return_value.answer.assert_called_once_with("How much water?", effort="standard")
+
+    @patch("chat.views.RAGService")
+    def test_passes_effort_through(self, service):
+        service.return_value.answer.return_value = {"answer": "ok", "refused": False, "sources": []}
+        self.post({"question": "How much water?", "effort": "thorough"})
+        service.return_value.answer.assert_called_once_with("How much water?", effort="thorough")
+
+    def test_rejects_unknown_effort(self):
+        self.assertEqual(self.post({"question": "How much water?", "effort": "max"}).status_code, 400)
 
 
 class ExampleQuestionsTests(TestCase):

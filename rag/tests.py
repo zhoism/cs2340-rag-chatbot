@@ -34,7 +34,7 @@ class RAGTestCase(TestCase):
 
     def service(self, query_vector, llm=None, min_score=0.5):
         return RAGService(retriever=Retriever(FakeEmbedder(query_vector)), llm=llm or FakeLLM(),
-                          top_k=5, min_score=min_score)
+                          min_score=min_score)
 
 
 class RetrieverTests(RAGTestCase):
@@ -50,12 +50,44 @@ class RetrieverTests(RAGTestCase):
         hits = Retriever(FakeEmbedder([1.0, 0.0])).top_k("water?", k=2)
         self.assertEqual([c for c, _ in hits], [self.water, self.pets])
 
+    def test_keyword_hits_are_added_after_meaning_hits(self):
+        # by meaning, "water" wins; the keyword "pet" adds the pets chunk as an extra source
+        hits = Retriever(FakeEmbedder([1.0, 0.0])).top_k("pet food?", k=1, keyword_k=1)
+        self.assertEqual([c for c, _ in hits], [self.water, self.pets])
+        self.assertAlmostEqual(hits[1][1], 0.6)  # extra hits still carry their meaning score
+
+    def test_keyword_hits_skip_chunks_already_found_by_meaning(self):
+        hits = Retriever(FakeEmbedder([1.0, 0.0])).top_k("water per person", k=2, keyword_k=2)
+        self.assertEqual([c for c, _ in hits], [self.water, self.pets])
+
+    def test_keyword_search_ignores_common_words_and_plurals(self):
+        from .retriever import keywords
+        self.assertEqual(keywords("How do the application fees work?"), ["application", "fee", "work"])
+
     def test_empty_index_returns_nothing(self):
         Chunk.objects.all().delete()
         self.assertEqual(Retriever(FakeEmbedder([1.0, 0.0])).top_k("water?", k=5), [])
 
 
 class ServiceTests(RAGTestCase):
+    def test_effort_sets_how_many_chunks_are_retrieved(self):
+        calls = []
+
+        class RecordingRetriever:
+            def top_k(self, question, k, keyword_k=0):
+                calls.append((k, keyword_k))
+                return []
+
+        service = RAGService(retriever=RecordingRetriever(), llm=FakeLLM())
+        with self.settings(RAG_EFFORT={"quick": (3, 2), "standard": (5, 3), "thorough": (10, 5)}):
+            service.answer("Water?")
+            service.answer("Water?", effort="thorough")
+        self.assertEqual(calls, [(5, 3), (10, 5)])
+
+    def test_unknown_effort_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.service([1.0, 0.0]).answer("Water?", effort="max")
+
     def test_answers_with_sources_from_chunks_used(self):
         llm = FakeLLM()
         result = self.service([1.0, 0.0], llm, min_score=0.7).answer("How much water?")
