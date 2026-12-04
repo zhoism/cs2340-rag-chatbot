@@ -19,11 +19,16 @@ _REMOVE_TAGS = ["head", "script", "style", "noscript", "nav", "footer", "aside",
                 "form", "button", "select", "template", "canvas"]
 _REMOVE_ROLES = {"navigation", "banner", "contentinfo", "search", "complementary"}
 # class/id words that mark page furniture, e.g. "main-menu", "breadcrumbs", "cookie-banner",
-# "translations-available" (the language picker on Ready.gov)
+# "translations-available" (the language picker on Ready.gov), "fema-callout" (Ready.gov's "If you are a
+# disaster survivor..." banner on every hazard page), "generic-cta-panel" (Red Cross sign-up / donate panels)
 _JUNK_NAME = re.compile(
-    r"(?:^|[-_\s])(?:nav|navbar|topnav|menu|breadcrumbs?|cookie|footer|sidebar|skip|social|share|translations?|languages?)(?:$|[-_\s])",
+    r"(?:^|[-_\s])(?:nav|navbar|topnav|menu|breadcrumbs?|cookie|footer|sidebar|skip|social|share|translations?|languages?"
+    r"|callout|cta)(?:$|[-_\s])",
     re.I,
 )
+# Link tiles: a "card" with only a title, e.g. Red Cross "Older Adults" / "Pets" tiles. Cards with text are kept.
+_CARD_NAME = re.compile(r"(?:^|[-_\s])card(?:$|[-_\s])", re.I)
+MAX_TILE_WORDS = 5
 _JUNK_TAGS_FOR_NAME_CHECK = {"div", "section", "ul", "ol", "span", "p"}
 # weather.gov puts a right-hand widget column (logo + "Flooding Resources" box) in div.one-third-last.
 # A column with only a few words is a widget, not content, so it is dropped; a big one is kept.
@@ -71,6 +76,12 @@ def _strip_boilerplate(soup):
             el.extract()
         elif (el.name == "div" and _WIDGET_COLUMN_CLASS in (el.get("class") or [])
               and len(el.get_text().split()) <= MAX_WIDGET_WORDS):
+            el.extract()
+        elif el.name == "a" and (el.get("href") or "").startswith("#") and el.find(_BLOCK_TAGS):
+            # in-page jump links wrapping a block: a table of contents ("Before / During / After")
+            el.extract()
+        elif (el.name == "div" and _CARD_NAME.search(" ".join(el.get("class") or []))
+              and len(el.get_text().split()) <= MAX_TILE_WORDS):
             el.extract()
         elif el.name in _JUNK_TAGS_FOR_NAME_CHECK:
             name = " ".join(el.get("class") or []) + " " + (el.get("id") or "")

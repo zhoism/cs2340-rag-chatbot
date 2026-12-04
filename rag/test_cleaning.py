@@ -75,6 +75,23 @@ class BoilerplateRemovalTests(unittest.TestCase):
         big = '<div class="one-third-last"><p>' + "Important safety words. " * 10 + "</p></div>"
         self.assertIn("Important safety words.", self.clean(f"<main>{big}</main>"))
 
+    def test_callout_banner_and_call_to_action_panels_are_dropped(self):
+        # Ready.gov's "If you are a disaster survivor..." banner; Red Cross "Sign Up" / "Donate" panels
+        body = ('<main><div class="fema-callout alert"><p>If you are a disaster survivor, visit FEMA.gov.</p></div>'
+                '<p>Real content.</p><div class="generic-cta-panel"><p>Sign Up for Email</p></div></main>')
+        self.assertEqual(self.clean(body), "Real content.")
+
+    def test_in_page_jump_links_are_dropped_but_inline_links_kept(self):
+        body = ('<main><a class="fema-link" href="#before"><p>Before an Earthquake</p></a>'
+                '<p>Read the <a href="https://www.ready.gov/plan">plan page</a> first.</p></main>')
+        self.assertEqual(self.clean(body), "Read the plan page first.")
+
+    def test_title_only_link_tiles_are_dropped_but_cards_with_content_kept(self):
+        body = ('<main><div class="content-card-main"><p>Older Adults</p></div>'
+                '<div class="content-card-main"><p>When a flood occurs, the Red Cross provides shelter, '
+                'food and comfort.</p></div></main>')
+        self.assertEqual(self.clean(body), "When a flood occurs, the Red Cross provides shelter, food and comfort.")
+
     def test_menu_class_on_body_does_not_delete_the_page(self):
         text = self.clean("<main><p>Content survives.</p></main>", body_attrs='class="has-menu"')
         self.assertEqual(text, "Content survives.")
