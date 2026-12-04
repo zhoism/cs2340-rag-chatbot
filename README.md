@@ -34,3 +34,10 @@ and uploaded as files.
 
 Website Reload rebuilds chunks and embeddings from saved documents; it does
 not fetch fresh webpages.
+
+## Performance monitoring
+
+Staff can view latency and failure statistics at `/manage/performance/`.
+Metrics cover accepted chatbot requests whose monitoring records were saved.
+Recording is best-effort: database errors or process termination can leave gaps,
+so the dashboard is not a guaranteed count of all traffic.

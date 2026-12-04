@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatbot Performance</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 1000px; margin: 40px auto; padding: 0 20px; }
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 24px 0; }
+        .card { border: 1px solid #ddd; border-radius: 4px; padding: 16px; }
+        .card h2 { font-size: 1rem; margin-top: 0; }
+        .value { font-size: 1.5rem; margin-bottom: 0; }
+        .table-container { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; border: 1px solid #ddd; text-align: left; }
+        th { background-color: #f4f4f4; }
+    </style>
+</head>
+<body>
+    <h1>Chatbot Performance</h1>
+    <p><a href="{% url 'rag:knowledge_base' %}">Knowledge Base Management</a></p>
+    <form method="get" action="{% url 'performance_dashboard' %}">
+        <label for="window">Time window:</label>
+        <select id="window" name="window">
+            {% for key, label in windows %}
+                <option value="{{ key }}"{% if key == selected_window %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit">Apply</button>
+    </form>
+    <p>{{ window_label }} · As of {{ as_of|date:"Y-m-d H:i:s T" }}</p>
+    <p>Metrics cover accepted website questions whose monitoring records were saved.
+        Recording is best-effort, so some requests may be missing. Invalid requests are excluded. Server processing
+        latency includes service initialization through JSON response construction, but
+        excludes network travel and the monitoring write. Latency statistics include all outcomes.</p>
+    <div class="cards">
+        <section class="card"><h2>Recorded accepted requests</h2><p class="value">{{ total_requests }}</p></section>
+        <section class="card"><h2>Average server processing latency</h2><p class="value">{% if average_latency_ms is not None %}{{ average_latency_ms|floatformat:2 }} ms{% else %}No data{% endif %}</p></section>
+        <section class="card"><h2>P95 server processing latency</h2><p class="value">{% if p95_latency_ms is not None %}{{ p95_latency_ms|floatformat:2 }} ms{% else %}No data{% endif %}</p></section>
+        <section class="card"><h2>Technical failures</h2><p class="value">{{ failure_count }}</p></section>
+        <section class="card"><h2>Technical failure rate</h2><p class="value">{{ failure_rate|floatformat:2 }}%</p></section>
+        <section class="card"><h2>Legitimate refusals</h2><p class="value">{{ refusal_count }}</p></section>
+    </div>
+    <p>P95 uses nearest rank: sort all latencies in the selected window and take
+        observation ceil(0.95 × count), counting from one. Technical failure rate is
+        technical failures divided by all accepted requests in that window; legitimate refusals are not failures.</p>
+    <h2>Recent technical failures</h2>
+    <p>Up to {{ recent_failure_limit }} most recent failures in the selected window.
+        Summary statistics use the entire selected window, not just this table.</p>
+    <div class="table-container">
+        <table>
+            <thead><tr><th scope="col">Request timestamp</th><th scope="col">Server processing latency</th><th scope="col">Failure category</th></tr></thead>
+            <tbody>
+                {% for event in recent_failures %}
+                    <tr><td>{{ event.started_at|date:"Y-m-d H:i:s T" }}</td><td>{{ event.duration_ms|floatformat:2 }} ms</td><td>{{ event.get_failure_code_display|default:"Unspecified" }}</td></tr>
+                {% empty %}
+                    <tr><td colspan="3">No technical failures in this window.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</body>
+</html>
