@@ -19,6 +19,7 @@ class AskEndpointTests(TestCase):
 
     @patch("chat.views.RAGService")
     def test_returns_service_answer(self, service):
+        service.return_value.failure_code = None
         service.return_value.answer.return_value = {"answer": "ok", "refused": False, "sources": []}
         response = self.post({"question": "How much water?"})
         self.assertEqual(response.status_code, 200)

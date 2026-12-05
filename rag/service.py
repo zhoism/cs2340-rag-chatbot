@@ -20,6 +20,7 @@ class RAGService:
 
     def __init__(self, retriever=None, llm=None, prompt_builder=build_prompt,
                  top_k: int | None = None, min_score: float | None = None):
+        self.failure_code = None  # Internal metadata; never included in answer JSON.
         self.retriever = retriever or Retriever(Embedder())
         self.llm = llm or GeminiLLM()
         self.prompt_builder = prompt_builder
@@ -28,6 +29,7 @@ class RAGService:
 
 #new answer function for user story 14
     def answer(self, question: str) -> dict:
+        self.failure_code = None
         result = self._answer(question)
         resources = resources_for(question)
         if resources:
@@ -45,8 +47,11 @@ class RAGService:
         try:
             text = self.llm.generate(self.prompt_builder(question, [c for c, _ in hits]))
         except Exception:
+            self.failure_code = "generation_error"
             logger.exception("LLM call failed")
             return self._refuse(UNAVAILABLE, trace, "LLM call failed")
+        if not text or not text.strip():
+            self.failure_code = "empty_model_response"
         if not text or text.startswith(NO_INFO.split(".")[0]):
             return self._refuse(NO_INFO, trace, "model said the context does not cover it")
 
