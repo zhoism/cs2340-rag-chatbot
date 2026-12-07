@@ -1,0 +1,453 @@
+/* Disaster Info Chatbot: beach / underwater theme.
+   Layer images, positions and blend modes come from the 1512 x 982 design file.
+   chat.js sets --s (scale) and the other page measurements below. */
+
+@property --gd { syntax: "<length>"; inherits: true; initial-value: 492px; }
+
+:root {
+  --s: 1;                  /* design px -> screen px */
+  --scene-x: 0px;          /* phones slide the island right */
+  --scene-y: 0px;          /* extra sky above the artwork when the text needs room */
+  --scene-h: 982px;        /* page height in design units */
+  --scene-w: 1512px;       /* window width in design units (wider screens stretch sky + water) */
+  --u: 1;                  /* UI scale: boxes and text follow the artwork a little (0.85-1.15) */
+  --gd: 492px;             /* water gradient length in design units */
+  --doc-h: 100vh;          /* page height in screen px */
+  --clear: 1000px;         /* widest the hero text can be without running into the island */
+  --water-top: calc(var(--scene-y) + var(--s) * 495px);
+
+  --ink: #284b63;
+  --ink-soft: #46677b;
+  --text: #4a5258;
+  --font-display: "Gaegu", "Comic Sans MS", "Chalkboard SE", cursive;
+  --font-body: "Hi Melody", "Gaegu", "Comic Sans MS", "Chalkboard SE", cursive;
+  --ease-water: cubic-bezier(.45, .05, .25, 1);
+
+  transition: --gd 1.2s ease;
+}
+
+* { box-sizing: border-box; }
+
+/* No rubber-band bounce past the top or bottom of the page. If a browser bounces anyway,
+   the area it reveals matches the page: sky at the top, deep water at the bottom. */
+html {
+  overscroll-behavior: none;
+  background: linear-gradient(to bottom, #d9f9f8 0 50%, #1c2b3e 50% 100%) fixed;
+}
+body { overscroll-behavior: none; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  position: relative;
+  overflow-x: hidden;
+  font-family: var(--font-body);
+  color: var(--text);
+}
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---------- Background layers ---------- */
+
+/* No z-index on these wrappers: the fish (soft light) and grain (overlay) must blend with the
+   page itself, which only works when they share the root stacking context. */
+.backdrop {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: var(--doc-h);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* .scene is one stacking context, so the seabed's saturation blend mixes with the water,
+   ripples and sky beneath it exactly as in the design file. */
+.scene {
+  position: absolute;
+  top: 0; right: 0;
+  width: var(--scene-w);
+  height: var(--scene-h);
+  transform: translate(var(--scene-x), var(--scene-y)) scale(var(--s));
+  transform-origin: top right;
+}
+.layer { position: absolute; display: block; max-width: none; }
+/* Full-width layers stretch sideways on screens wider than the design; the island stays put. */
+.layer--ripples { left: 0; top: 454px; width: 100%; height: 164px; }
+/* On narrow screens the sky stretches upward to fill the extra room above the artwork. */
+.layer--sky     { left: 0; top: calc(var(--scene-y) / var(--s) * -1); width: 100%; height: calc(491px + var(--scene-y) / var(--s)); }
+.layer--seabed  { right: 0; top: 0; width: 1512px; height: 1400px; overflow: visible; mix-blend-mode: saturation; }
+.layer--island  { right: -1px; top: 0; width: 867px; height: 982px; }
+.layer--shore   { left: 0; top: 480px; width: 100%; height: 20px; }
+
+/* Water stretches to the bottom of the page like the design, then deepens for long chats. */
+.water {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  top: 490px;
+  background:
+    url("img/water.webp") 0 0 / 100% var(--gd) no-repeat,
+    linear-gradient(to bottom, #26415a, #1c2b3e) 0 var(--gd) / 100% 1800px no-repeat,
+    #1c2b3e;
+}
+
+.fish-layer {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: var(--doc-h);
+  overflow: hidden;
+  pointer-events: none;
+}
+.fish {
+  position: absolute;
+  left: 0;
+  mix-blend-mode: soft-light;
+  will-change: transform;
+}
+.fish img { display: block; width: 100%; height: auto; }
+.fish__body { animation: fish-bob 3.2s ease-in-out infinite; }
+.fish.is-left .fish__body { animation-name: fish-bob-left; }
+
+@keyframes fish-bob {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50%      { transform: translateY(-5px) rotate(-2deg); }
+}
+@keyframes fish-bob-left {
+  0%, 100% { transform: scaleX(-1) translateY(0) rotate(0); }
+  50%      { transform: scaleX(-1) translateY(-5px) rotate(-2deg); }
+}
+
+/* Grain from the design file, as an overlay over the window (above the fish, below the boxes).
+   It is split in two so it stays crisp at any size: the smooth radial tint stretches to the
+   window, and the noise is drawn at its native size, faded by the same radial shape. */
+.grain {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: overlay;
+  background: url("img/grain-tone.png") center / 100% 100% no-repeat;
+}
+.grain--noise {
+  background: url("img/grain-noise.png") 0 0 / 256px 256px repeat;
+  image-rendering: pixelated;
+  -webkit-mask: url("img/grain-tone.png") center / 100% 100% no-repeat;
+          mask: url("img/grain-tone.png") center / 100% 100% no-repeat;
+}
+
+/* ---------- White boxes ---------- */
+
+/* Every white box uses the chatbox from the design as a 9-slice frame: its speckled edge,
+   rounded corners and soft shadow. The edges repeat rather than stretch, so the texture looks
+   the same on a small chip and a tall answer. The outset lets the shadow spill outside the box. */
+.paper {
+  position: relative;
+  border-style: solid;
+  border-width: 0;
+  border-image-source: url("img/paper.webp");
+  border-image-slice: 81 102 126 99 fill;   /* paper.webp is drawn at 3x */
+  border-image-width: 27px 34px 42px 33px;
+  border-image-outset: 5px 12px 20px 11px;
+  border-image-repeat: round;     /* tile the edge texture so long boxes never stretch it */
+  background: none;
+  border-radius: 22px;
+}
+
+/* Very slight floating motion. chat.js gives each box its own phase. */
+.bob {
+  animation: float 7s ease-in-out infinite;
+  will-change: transform;
+}
+@keyframes float {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  25%      { transform: translate(1px, -2px) rotate(.55deg); }
+  50%      { transform: translate(0, -3px) rotate(0deg); }
+  75%      { transform: translate(-1px, -1.5px) rotate(-.55deg); }
+}
+
+/* ---------- Hero ---------- */
+
+.hero {
+  position: relative;
+  height: var(--water-top);
+  padding: calc(var(--s) * 292px) 0 0 calc(var(--s) * 48px);
+}
+.hero__title {
+  margin: 0;
+  max-width: var(--clear);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: max(40px, calc(var(--s) * 66px));
+  letter-spacing: .1em;
+  line-height: 1.1;
+  color: var(--ink);
+}
+.hero__caption {
+  margin: calc(var(--s) * 22px) 0 0 -2px;
+  max-width: min(calc(var(--s) * 740px), var(--clear));
+  font-family: var(--font-display);
+  font-size: max(18px, calc(var(--s) * 20px));
+  line-height: 1.55;
+  letter-spacing: .01em;
+  color: var(--ink-soft);
+}
+
+/* ---------- Chat area ---------- */
+
+.chat {
+  position: relative;
+  width: min(calc(888px * var(--u)), calc(100vw - 32px));
+  margin: 0 auto;
+  padding: calc(22px * var(--u)) 0 40px;
+}
+/* Room below the last message so it can scroll up to the middle of the screen. */
+.is-chat .chat { padding-bottom: max(170px, 50vh); }
+
+.landing {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+/* Composer: big box on the landing page, pill pinned to the bottom once chatting. */
+.composer {
+  flex: 0 0 calc(540px * var(--u));
+  width: calc(540px * var(--u));
+  height: calc(127px * var(--u));
+  margin: 0;
+}
+.composer__paper {
+  display: block;
+  height: 100%;
+}
+.composer textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 24px 64px 20px 24px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  font: max(15px, calc(16px * var(--u)))/1.5 var(--font-body);
+  color: var(--text);
+  transition: padding .6s var(--ease-water);
+}
+.composer textarea::placeholder { color: #6c757c; opacity: 1; }
+.composer textarea:disabled { cursor: progress; }
+
+.send {
+  position: absolute;
+  right: 12px;
+  bottom: 13px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #2e2e2e;
+  color: #fff;
+  cursor: pointer;
+  transition: bottom .6s var(--ease-water), transform .2s ease, background .2s ease;
+}
+.send svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.send:hover { transform: translateY(1px); }
+.send:disabled { background: #8a9095; cursor: progress; transform: none; }
+.send:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.is-chat .composer {
+  position: fixed;
+  z-index: 10;
+  left: 50%;
+  bottom: 28px;
+  width: min(calc(760px * var(--u)), calc(100vw - 32px));
+  height: 46px;
+  transform: translateX(-50%);
+}
+.is-chat .composer textarea { padding: 11px 60px 9px 18px; white-space: nowrap; overflow: hidden; }
+.is-chat .send { bottom: 6px; right: 7px; }
+
+/* Example questions */
+.examples {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.examples__label {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: max(19px, calc(21px * var(--u)));
+  color: var(--ink);
+  white-space: nowrap;
+}
+.examples__chips {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 13px;
+}
+/* Stagger like the design: the outer chips tuck over the label, the middle one sits beside it. */
+.examples__chips .chip:nth-child(odd) { margin-left: -88px; }
+.chip {
+  padding: 8px 12px 6px;
+  border-radius: 16px;
+  font: max(13px, calc(14px * var(--u)))/1.3 var(--font-body);
+  color: var(--text);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chip:hover { filter: brightness(.985); }
+.chip:focus-visible { outline: 2px solid #fff; outline-offset: 6px; }
+
+.is-chat .examples:not(.is-leaving) { display: none; }
+
+/* ---------- Conversation ---------- */
+
+.thread {
+  width: min(calc(760px * var(--u)), 100%);
+  margin: 0 auto;
+}
+.is-chat .thread { padding-top: 70px; }
+
+.turn + .turn { margin-top: 64px; }
+
+.turn__question {
+  width: fit-content;
+  max-width: min(78%, 520px);
+  margin: 0 0 0 auto;
+  padding: 8px 13px 6px;
+  border-radius: 16px;
+  font-size: max(13px, calc(14px * var(--u)));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  animation: float 7s ease-in-out infinite, pop-in .5s var(--ease-water) both;
+}
+
+.turn__reply {
+  position: relative;
+  width: min(calc(540px * var(--u)), 100%);
+  margin-top: calc(46px * var(--u));
+}
+
+.turn__box {
+  min-height: 36px;
+  border-radius: 16px;
+  overflow: hidden;
+  animation: float 7s ease-in-out infinite, pop-in .5s var(--ease-water) .15s both;
+}
+
+.turn__thinking {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  padding: 2px 14px 0;
+  font-size: 14px;
+  color: #5d666d;
+}
+.swim-track {
+  position: relative;
+  flex: 1;
+  height: 20px;
+  container-type: inline-size;
+}
+.swim-fish {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 28px;
+  height: auto;
+  animation: swim 7s ease-in-out infinite;
+}
+@keyframes swim {
+  0%   { transform: translate(0, -50%) scaleX(1); }
+  46%  { transform: translate(calc(100cqw - 28px), -60%) scaleX(1); }
+  50%  { transform: translate(calc(100cqw - 28px), -50%) scaleX(-1); }
+  96%  { transform: translate(0, -40%) scaleX(-1); }
+  100% { transform: translate(0, -50%) scaleX(1); }
+}
+
+.turn__content {
+  display: none;
+  padding: 14px 18px 16px;
+  font-size: max(15px, calc(16px * var(--u)));
+  line-height: 1.65;
+}
+.turn.is-done .turn__thinking { display: none; }
+.turn.is-done .turn__content { display: block; animation: fade-in .4s ease both; }
+
+/* Typing: the answer is laid out in full, then each word fades in, so nothing jumps. */
+.turn__text .w { opacity: 0; transition: opacity .45s ease; }
+.turn__text .w.on { opacity: 1; }
+.turn__extra[hidden] { display: none; }
+.turn__extra.is-revealed { animation: rise-in .6s var(--ease-water) both; }
+@keyframes rise-in {
+  from { opacity: 0; translate: 0 6px; }
+  to   { opacity: 1; translate: 0 0; }
+}
+
+.turn__answer { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.turn__section-title { margin: 16px 0 4px; }
+.turn__list { margin: 0; padding-left: 22px; }
+.turn__list li { padding-left: 2px; }
+.turn__list a { color: #2b6f8f; text-underline-offset: 3px; }
+.turn__list a:hover { color: #1d5570; }
+.turn__note { color: #7b858c; font-size: .92em; }
+.turn.is-error .turn__answer { color: #8b4a3f; }
+
+/* Guide fish beside each finished answer. */
+.turn__fish {
+  position: absolute;
+  top: 18px;
+  right: calc(100% + 22px);
+  width: 62px;
+  opacity: 0;
+  transform: translateX(-36px);
+  transition: opacity .8s ease, transform 1.4s var(--ease-water);
+}
+.turn__fish img { display: block; width: 100%; height: auto; animation-duration: 6s; }
+.turn.is-done .turn__fish { opacity: 1; transform: translateX(0); }
+
+@keyframes pop-in {
+  from { opacity: 0; translate: 0 14px; }
+  to   { opacity: 1; translate: 0 0; }
+}
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Soft blur behind the pinned composer so answers fade out as they scroll beneath it. */
+.veil {
+  position: fixed;
+  z-index: 9;
+  left: 0; right: 0; bottom: 0;
+  height: 130px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .8s ease;
+  background: linear-gradient(to bottom, rgba(30, 55, 78, 0), rgba(30, 55, 78, .45));
+  -webkit-backdrop-filter: blur(7px);
+          backdrop-filter: blur(7px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 50%);
+          mask-image: linear-gradient(to bottom, transparent, #000 50%);
+}
+.is-chat .veil { opacity: 1; }
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 900px) {
+  .hero { padding: 64px 20px 0; }
+  .landing { flex-direction: column; align-items: stretch; gap: 26px; }
+  .composer { flex-basis: auto; width: 100%; height: 120px; }
+  .examples { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .examples__chips .chip:nth-child(odd) { margin-left: 0; }
+  .chip { white-space: normal; }
+  .turn__fish { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bob, .turn__question, .turn__box, .fish__body, .swim-fish, .turn__extra { animation: none !important; }
+  .swim-fish { transform: translate(0, -50%); }
+}

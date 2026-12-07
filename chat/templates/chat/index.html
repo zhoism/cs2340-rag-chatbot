@@ -1,84 +1,89 @@
-<!doctype html>
+{% load static %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Disaster Info Chatbot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Hi+Melody&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'chat/chat.css' %}">
 </head>
-<body>
-  <h1>Disaster Info Chatbot</h1>
-  <form id="ask-form">
-    {% csrf_token %}
-    <input id="question" name="question" maxlength="500" size="60" placeholder="Ask a disaster-preparedness question" required>
-    <button type="submit">Ask</button>
-  </form>
-  <div id="examples">
-    <p>Try asking:</p>
-    {% for q in example_questions %}
-      <button type="button" class="example-question" data-question="{{ q }}">{{ q }}</button>
-    {% endfor %}
+<body class="is-landing">
+  {# Background, in the same order as the design file (bottom to top): water, water fade, sky,
+     island (its seabed uses the saturation blend), shoreline. Everything is placed in 1512px design
+     units and scaled to the window by chat.js (--s). Grain sits above the fish, below the boxes. #}
+  <div class="backdrop" aria-hidden="true">
+    <div class="scene">
+      <div class="water"></div>
+      <img class="layer layer--ripples" src="{% static 'chat/img/ripples.webp' %}" alt="">
+      <img class="layer layer--sky" src="{% static 'chat/img/sky.webp' %}" alt="">
+      <svg class="layer layer--seabed" viewBox="0 0 1512 1400" width="1512" height="1400">
+        <image href="{% static 'chat/img/seabed.webp' %}" x="646" y="0" width="867" height="982" preserveAspectRatio="none"/>
+        {# Continues the seabed past the bottom of the 982px frame for longer pages. #}
+        <path fill="#0d0d0d" fill-opacity="0.698"
+              d="M1205 982 C1221 992 1237 1001 1252 1010 C1268 1020 1284 1030 1300 1040 C1314 1050 1327 1060 1340 1070 C1352 1080 1364 1090 1376 1100 C1387 1110 1398 1120 1408 1130 C1418 1140 1427 1150 1436 1160 C1445 1170 1453 1180 1460 1190 C1467 1200 1474 1210 1480 1220 C1490 1232 1501 1244 1512 1255 L1512 982 Z"/>
+      </svg>
+      <img class="layer layer--island" src="{% static 'chat/img/island.webp' %}" alt="">
+      <img class="layer layer--shore" src="{% static 'chat/img/shoreline.webp' %}" alt="">
+    </div>
   </div>
-  <p id="answer" style="white-space: pre-wrap"></p>
-  <div id="resources"></div>
-  <ul id="sources"></ul>
 
-  <script>
-    document.getElementById("ask-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const answer = document.getElementById("answer");
-      const sources = document.getElementById("sources");
-      const resources = document.getElementById("resources");   
-      answer.textContent = "Thinking...";
-      sources.replaceChildren();
-      resources.replaceChildren();
-      const response = await fetch("{% url 'ask' %}", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value,
-        },
-        body: JSON.stringify({question: document.getElementById("question").value}),
-      });
-      let data;
-      try {
-        data = await response.json();
-      } catch {
-        answer.textContent = "Something went wrong. Please try again.";
-        return;
-      }
-      answer.textContent = data.error || data.answer;
-      if (data.sources && data.sources.length) {
-        const label = document.createElement("li");
-        label.textContent = "Sources";
-        label.style.listStyle = "none";
-        label.style.fontWeight = "bold";
-        sources.append(label);
-      }
-      for (const s of data.sources || []) {
-        const li = document.createElement("li");
-        const link = document.createElement("a");
-        link.href = s.url;
-        link.textContent = s.heading ? `${s.title} > ${s.heading}` : s.title;
-        link.target = "_blank";
-        link.rel = "noopener";
-        li.append(link);
-        sources.append(li);
-      }
-      for (const r of data.resources || []) {                   
-        const link = document.createElement("a");               
-        link.href = r.url;                                      
-        link.textContent = r.label;                             
-        link.target = "_blank";
-        link.rel = "noopener";                                  
-        resources.append(link, document.createElement("br"));  
-      }  
-    });
-    
-    for (const button of document.querySelectorAll(".example-question")) {
-      button.addEventListener("click", () => {
-        document.getElementById("question").value = button.dataset.question;
-        document.getElementById("ask-form").requestSubmit();
-      });
-    }
-  </script>
+  <div class="fish-layer" aria-hidden="true"
+       data-fish="{% static 'chat/img/fish1.png' %} {% static 'chat/img/fish2.png' %} {% static 'chat/img/fish3.png' %} {% static 'chat/img/fish4.png' %} {% static 'chat/img/fish5.png' %}"></div>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="grain grain--noise" aria-hidden="true"></div>
+
+  <header class="hero">
+    <h1 class="hero__title">Disaster info chatbot!!!</h1>
+    <p class="hero__caption">When disasters hit, it's hard to know what to believe. At Disaster Inc., we know that. Ask anything about staying safe during a disaster and get a clear answer that you can trust.</p>
+  </header>
+
+  <main class="chat">
+    <div class="thread" id="thread" aria-live="polite"></div>
+
+    <section class="landing" id="landing">
+      <form id="ask-form" class="composer" data-ask-url="{% url 'ask' %}">
+        {% csrf_token %}
+        <div class="composer__paper paper bob">
+          <label class="visually-hidden" for="question">Your question</label>
+          <textarea id="question" name="question" maxlength="500" rows="1"
+                    placeholder="Ask a disaster-preparedness question..." required></textarea>
+          <button type="submit" class="send" aria-label="Ask">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13m0 0-5.5-5.5M12 18l5.5-5.5"/></svg>
+          </button>
+        </div>
+      </form>
+
+      <div class="examples" id="examples">
+        <p class="examples__label">Try Asking:</p>
+        <div class="examples__chips">
+          {% for q in example_questions %}
+            <button type="button" class="example-question chip paper bob" data-question="{{ q }}">{{ q }}</button>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="veil" aria-hidden="true"></div>
+
+  <template id="turn-template">
+    <article class="turn">
+      <p class="turn__question paper bob"></p>
+      <div class="turn__reply">
+        <span class="turn__fish"><img class="bob" src="{% static 'chat/img/fish-guide.png' %}" alt=""></span>
+        <div class="turn__box paper bob">
+          <div class="turn__thinking">
+            <span>thinking...</span>
+            <span class="swim-track"><img class="swim-fish" src="{% static 'chat/img/fish-guide.png' %}" alt=""></span>
+          </div>
+          <div class="turn__content"></div>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <script src="{% static 'chat/chat.js' %}"></script>
 </body>
 </html>
