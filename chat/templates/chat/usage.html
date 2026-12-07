@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatbot Usage Logs</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 1000px; margin: 40px auto; padding: 0 20px; }
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin: 24px 0; }
+        .card { border: 1px solid #ddd; border-radius: 4px; padding: 16px; }
+        .card h2 { font-size: 1rem; margin-top: 0; }
+        .value { font-size: 1.5rem; margin-bottom: 0; }
+        .table-container { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; border: 1px solid #ddd; text-align: left; }
+        th { background-color: #f4f4f4; }
+    </style>
+</head>
+<body>
+    <h1>Chatbot Usage Logs</h1>
+    <p>
+        <a href="{% url 'performance_dashboard' %}">Performance</a> ·
+        <a href="{% url 'rag:knowledge_base' %}">Knowledge Base Management</a>
+    </p>
+    <form method="get" action="{% url 'usage_dashboard' %}">
+        <label for="window">Time window:</label>
+        <select id="window" name="window">
+            {% for key, label in windows %}
+                <option value="{{ key }}"{% if key == selected_window %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit">Apply</button>
+    </form>
+    <p>{{ window_label }} · As of {{ as_of|date:"Y-m-d H:i:s T" }}</p>
+    <p>These logs cover accepted website questions whose records were saved. Recording is best-effort,
+        so some requests may be missing. Invalid requests are excluded. Response time is server
+        processing time and excludes network travel. Question and answer text is never stored.</p>
+
+    <div class="cards">
+        <section class="card"><h2>Total queries</h2><p class="value">{{ totals.total }}</p></section>
+        <section class="card"><h2>Answered</h2><p class="value">{{ totals.success }}</p></section>
+        <section class="card"><h2>Refused</h2><p class="value">{{ totals.refused }}</p></section>
+        <section class="card"><h2>Failed</h2><p class="value">{{ totals.failed }}</p></section>
+        <section class="card"><h2>Average response time</h2><p class="value">{% if totals.average_ms is not None %}{{ totals.average_ms|floatformat:2 }} ms{% else %}No data{% endif %}</p></section>
+    </div>
+
+    <h2>Queries per {{ bucket_unit }}</h2>
+    <p>Up to the {{ max_buckets }} most recent {{ bucket_unit }}s in the selected window that had at least one query.</p>
+    <div class="table-container">
+        <table>
+            <thead><tr><th scope="col">{{ bucket_unit|capfirst }}</th><th scope="col">Queries</th><th scope="col">Refused</th><th scope="col">Failed</th><th scope="col">Average response time</th></tr></thead>
+            <tbody>
+                {% for row in buckets %}
+                    <tr><td>{{ row.bucket|date:bucket_format }}</td><td>{{ row.queries }}</td><td>{{ row.refused }}</td><td>{{ row.failed }}</td><td>{{ row.average_ms|floatformat:2 }} ms</td></tr>
+                {% empty %}
+                    <tr><td colspan="5">No queries in this window.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <h2>Recent queries</h2>
+    <p>Up to {{ recent_request_limit }} most recent queries in the selected window. The cards and table above use the whole window.</p>
+    <div class="table-container">
+        <table>
+            <thead><tr><th scope="col">Request timestamp</th><th scope="col">Response time</th><th scope="col">Outcome</th><th scope="col">HTTP status</th><th scope="col">Failure category</th></tr></thead>
+            <tbody>
+                {% for event in recent_requests %}
+                    <tr><td>{{ event.started_at|date:"Y-m-d H:i:s T" }}</td><td>{{ event.duration_ms|floatformat:2 }} ms</td><td>{{ event.get_outcome_display }}</td><td>{{ event.http_status }}</td><td>{{ event.get_failure_code_display|default:"—" }}</td></tr>
+                {% empty %}
+                    <tr><td colspan="5">No queries in this window.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</body>
+</html>
